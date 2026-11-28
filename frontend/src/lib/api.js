@@ -1,18 +1,32 @@
-const DEFAULT_API_BASE = "https://seive-w41e.vercel.app";
-const RAW_BASE = import.meta.env.VITE_API_BASE_URL || DEFAULT_API_BASE;
+﻿const DEFAULT_API_BASE_URL = "https://seive-w41e.vercel.app";
 const SESSION_STORAGE_KEY = "seive_session";
 
-export const API_BASE = String(RAW_BASE).trim().replace(/\/+$/, "");
-
-export function buildApiUrl(path = "") {
-  const cleanPath = String(path).trim().replace(/^\/+/, "");
-  return cleanPath ? `${API_BASE}/${cleanPath}` : API_BASE;
+function resolveApiBaseUrl() {
+  const envUrl =
+    (typeof import.meta !== "undefined" &&
+      import.meta.env &&
+      (import.meta.env.VITE_API_URL ||
+        import.meta.env.VITE_API_BASE_URL ||
+        import.meta.env.VITE_BACKEND_URL)) ||
+    "";
+  const chosen = String(envUrl || DEFAULT_API_BASE_URL).trim();
+  return chosen.replace(/\/+$/, "");
 }
 
-export function saveSession(sessionData) {
+const API_BASE_URL = resolveApiBaseUrl();
+
+export function buildApiUrl(path = "") {
+  const cleanPath = String(path || "").trim().replace(/^\/+/, "");
+  return cleanPath ? `${API_BASE_URL}/${cleanPath}` : API_BASE_URL;
+}
+
+export function setSession(sessionData) {
   if (typeof window === "undefined" || !window.localStorage) return;
   try {
-    window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(sessionData ?? null));
+    window.localStorage.setItem(
+      SESSION_STORAGE_KEY,
+      JSON.stringify(sessionData ?? null)
+    );
   } catch {}
 }
 
@@ -55,13 +69,29 @@ export async function apiFetch(path, options = {}, timeoutMs = 60000) {
 
     if (!response.ok) {
       const errorText = await response.text().catch(() => "");
-      throw new Error(`HTTP ${response.status} on ${url}: ${errorText || response.statusText}`);
+      throw new Error(
+        `HTTP ${response.status} on ${url}: ${errorText || response.statusText}`
+      );
     }
 
-    return response;
+    if (response.status === 204) {
+      return null;
+    }
+
+    const contentType = response.headers.get("content-type") || "";
+    if (contentType.includes("application/json")) {
+      return await response.json();
+    }
+
+    return await response.text();
   } catch (err) {
     if (err?.name === "AbortError") {
-      throw new Error(`Request to ${url} timed out after ${Math.round(timeoutMs / 1000)}s`);
+      throw new Error(
+        `Request to ${url} timed out after ${Math.round(timeoutMs / 1000)}s`
+      );
+    }
+    if (err instanceof Error && err.message.startsWith("HTTP ")) {
+      throw err;
     }
     throw new Error(`Network error calling ${url}: ${err?.message || err}`);
   } finally {
