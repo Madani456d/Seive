@@ -20,7 +20,7 @@ export function buildApiUrl(path = "") {
   return cleanPath ? `${API_BASE_URL}/${cleanPath}` : API_BASE_URL;
 }
 
-export function setSession(sessionData) {
+export function saveSession(sessionData) {
   if (typeof window === "undefined" || !window.localStorage) return;
   try {
     window.localStorage.setItem(
@@ -29,6 +29,8 @@ export function setSession(sessionData) {
     );
   } catch {}
 }
+
+export const setSession = saveSession;
 
 export function getSession() {
   if (typeof window === "undefined" || !window.localStorage) return null;
