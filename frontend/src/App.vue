@@ -6,8 +6,8 @@ const BUDGET_CAP = Number(import.meta.env.VITE_BUDGET_CAP) || 0.25; // keep equa
 const HERO_PHOTO = "";
 const STEPS = ["Describe", "Review", "Results"];
 const YEAR = new Date().getFullYear();
-const BRAND = "Chalni";
-const BRAND_NOTE = "Chalni (चलनी) is Hindi for sieve.";
+const BRAND = "Pennywise";
+const BRAND_NOTE = "Pennywise because every search has a spending cap.";
 const BUILT_BY = "Madani"; // shown in the footer, change freely
 
 const EXAMPLES = [
@@ -48,6 +48,26 @@ const FEATURES = [
     title: "A spending limit that holds",
     text: "Every run has a cap, and a small meter in the corner shows how much of it has been used.",
   },
+];
+
+const AUDIENCE = [
+  { title: "Sales and outbound teams", text: "Build a fresh target list for a new region or product without buying a database." },
+  { title: "Founders doing their own outreach", text: "Find the first 25 companies worth emailing, with a reason to write to each." },
+  { title: "Agencies and freelancers", text: "Research prospects for a client quickly, and keep one profile per client." },
+];
+
+const STAGES = [
+  { n: "1", name: "Search", text: "Your sentence is turned into search criteria: industry, size, region and signals. You can see exactly what it understood." },
+  { n: "2", name: "Filter", text: "A quick, cheap pass drops companies that clearly do not match, so no money is spent on them." },
+  { n: "3", name: "You decide", text: "The run pauses on a shortlist. Untick what looks wrong and approve the rest, or reject the whole run." },
+  { n: "4", name: "Score", text: "Approved companies are looked up in more depth, scored 0 to 100 and given a first line to open with." },
+];
+
+const FAQ = [
+  { q: "Does a search cost money?", a: "Each run has a spending cap and a live meter shows what has been used. Rejecting the shortlist skips the expensive steps." },
+  { q: "Do I need an account?", a: "No. You can search and export as a guest. An account only adds saved profiles and a run history." },
+  { q: "What do hot, warm and cold mean?", a: "Hot is a score of 75 or more, warm is 50 to 74, and cold is below 50. Treat it as a way to decide who to write to first." },
+  { q: "Can I take the results with me?", a: "Yes. Every finished run can be downloaded as a CSV with company, domain, score and the suggested angle." },
 ];
 
 const HOW = [
@@ -151,6 +171,10 @@ function onLandingScroll() {
   }
   activeSection.value = current;
 }
+function observeNew() {
+  if (!revealIO) return;
+  document.querySelectorAll(".landing .reveal:not(.in), .app-shell .reveal:not(.in)").forEach((el) => revealIO.observe(el));
+}
 function teardownLanding() {
   revealIO?.disconnect();
   revealIO = null;
@@ -169,7 +193,7 @@ function setupLanding() {
       }),
     { threshold: 0.12, rootMargin: "0px 0px -6% 0px" }
   );
-  document.querySelectorAll(".landing .reveal").forEach((el) => revealIO.observe(el));
+  observeNew();
   window.addEventListener("scroll", onLandingScroll, { passive: true });
   window.addEventListener("resize", onLandingScroll);
   onLandingScroll();
@@ -177,7 +201,7 @@ function setupLanding() {
 watch(
   view,
   async (v) => {
-    if (v === "landing") {
+    if (v === "landing" || v === "app") {
       await nextTick();
       setupLanding();
     } else {
@@ -186,6 +210,10 @@ watch(
   },
   { immediate: true }
 );
+watch([activeTab, () => status.value, () => loading.value], async () => {
+  await nextTick();
+  observeNew();
+});
 onBeforeUnmount(teardownLanding);
 
 async function fetchProfiles() {
@@ -425,7 +453,7 @@ const initials = (n = "") =>
     .map((w) => w[0].toUpperCase())
     .join("") || "?";
 const hue = (s = "") => [...String(s || "")].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7);
-const label = (k) => String(k || "").replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+const label = (k) => String(k ?? "").replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 const isList = (v) => Array.isArray(v);
 
 const displayBudget = ref(0);
@@ -961,6 +989,7 @@ function reset() {
           </div>
         </div>
       </div>
+      <div class="lp-progress" aria-hidden="true"><i :style="{ width: scrollPct + '%' }"></i></div>
     </header>
 
     <!-- BODY: SIDEBAR + SCROLLABLE MAIN -->
@@ -1007,15 +1036,9 @@ function reset() {
           </div>
         </div>
 
-        <div class="side-footer-card">
-          <div class="side-label" style="padding: 0">Account</div>
-          <div class="api-pill">
-            <i :class="user ? 'dot-ok' : 'dot-guest'"></i>
-            {{ user ? user.email : "Guest session" }}
-          </div>
-          <button v-if="!user" type="button" class="link" style="margin-top: 6px; display: inline-block" @click="openAuthScreen('register')">
-            Create account to save data →
-          </button>
+        <div v-if="!user" class="side-footer-card">
+          <div class="side-label" style="padding: 0">Guest session</div>
+          <button type="button" class="link" @click="openAuthScreen('register')">Create an account to save your work →</button>
         </div>
       </aside>
 
@@ -1040,7 +1063,7 @@ function reset() {
             </div>
 
             <!-- Hero + Composer -->
-            <section class="hero">
+            <section id="workspace-top" class="hero">
               <div class="hero-copy">
                 <span class="eyebrow small"><i></i> {{ greeting }}</span>
                 <h1>Who are you looking for?</h1>
@@ -1091,22 +1114,106 @@ function reset() {
 
             <!-- Overview Cards -->
             <section v-if="status === 'idle' && !loading" class="overview-grid">
-              <div class="overview-card">
+              <div class="overview-card reveal" style="--d: 0">
                 <span class="step-num">01</span>
                 <h3>Describe it</h3>
                 <p class="muted">Say who you are after, in your own words. Any industry, size or region.</p>
               </div>
-              <div class="overview-card">
+              <div class="overview-card reveal" style="--d: 1">
                 <span class="step-num">02</span>
                 <h3>Check the shortlist</h3>
                 <p class="muted">Untick the ones that do not fit. Nothing is enriched until you approve.</p>
               </div>
-              <div class="overview-card">
+              <div class="overview-card reveal" style="--d: 2">
                 <span class="step-num">03</span>
                 <h3>Take the list</h3>
                 <p class="muted">Approved companies are scored 0–100, each with a first line to open with. Download as CSV.</p>
               </div>
             </section>
+
+            <!-- ABOUT: what this website is -->
+            <button v-if="status === 'idle' && !loading" type="button" class="scroll-hint" @click="jump('about')">
+              <span>What is {{ BRAND }}?</span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6" /></svg>
+            </button>
+
+            <div v-if="status === 'idle' && !loading" class="about">
+              <section id="about" class="about-block">
+                <div class="about-head reveal">
+                  <span class="kicker">About this site</span>
+                  <h2>{{ BRAND }} finds companies to sell to, and lets you decide what is worth paying for.</h2>
+                  <p>
+                    Most lead tools charge you to look up everything and hand over the bill afterwards. {{ BRAND }} works the
+                    other way round. It builds a cheap shortlist from your description, stops, and only enriches the companies
+                    you approve.
+                  </p>
+                </div>
+                <div class="aud-grid">
+                  <article v-for="(a, i) in AUDIENCE" :key="a.title" class="aud reveal" :style="{ '--d': i }">
+                    <h3>{{ a.title }}</h3>
+                    <p>{{ a.text }}</p>
+                  </article>
+                </div>
+              </section>
+
+              <section class="about-block">
+                <div class="about-head reveal">
+                  <span class="kicker">One run, start to finish</span>
+                  <h2>What happens when you press Start</h2>
+                </div>
+                <ol class="stage-list">
+                  <li v-for="(st, i) in STAGES" :key="st.name" class="stage reveal" :style="{ '--d': i }">
+                    <span class="stage-n">{{ st.n }}</span>
+                    <div>
+                      <h3>{{ st.name }}</h3>
+                      <p>{{ st.text }}</p>
+                    </div>
+                  </li>
+                </ol>
+              </section>
+
+              <section class="about-block two">
+                <div class="reveal left">
+                  <span class="kicker">What you get back</span>
+                  <h2>A ranked list, not a pile of rows</h2>
+                  <p class="muted">
+                    Each company comes with a score, a short reason to get in touch and, when one can be found, a contact
+                    email. Filter by hot, warm or cold, and download the lot as a CSV.
+                  </p>
+                  <ul class="check-list small">
+                    <li><span class="tick">✓</span> Score from 0 to 100</li>
+                    <li><span class="tick">✓</span> A suggested opening line for each lead</li>
+                    <li><span class="tick">✓</span> Spend shown for the run, and per lead</li>
+                  </ul>
+                </div>
+                <div class="sample reveal right" aria-hidden="true">
+                  <div class="sample-bar"><span>Sample result</span><span>Not real data</span></div>
+                  <div v-for="(d, i) in DEMO_LEADS.slice(0, 3)" :key="d.domain" class="sample-row">
+                    <span class="rank">{{ i + 1 }}</span>
+                    <span class="logo"><b>{{ initials(d.name) }}</b></span>
+                    <span class="pv-name"><strong>{{ d.name }}</strong><small>{{ d.domain }}</small></span>
+                    <span :class="['pv-score', d.tier]">{{ d.score }}</span>
+                  </div>
+                </div>
+              </section>
+
+              <section class="about-block">
+                <div class="about-head reveal">
+                  <span class="kicker">Good to know</span>
+                  <h2>Short answers</h2>
+                </div>
+                <div class="faq">
+                  <details v-for="(f, i) in FAQ" :key="f.q" class="faq-item reveal" :style="{ '--d': i % 2 }">
+                    <summary>{{ f.q }}<span class="faq-plus" aria-hidden="true"></span></summary>
+                    <p>{{ f.a }}</p>
+                  </details>
+                </div>
+                <div class="about-cta reveal">
+                  <span>Ready? Describe who you are looking for.</span>
+                  <button class="btn primary" @click="jump('workspace-top')">Back to the search box</button>
+                </div>
+              </section>
+            </div>
 
             <!-- Progress -->
             <ol v-if="step > 0 || loading" class="steps" aria-label="Progress">
@@ -1272,7 +1379,6 @@ function reset() {
                         {{ l.email }}
                         <button class="link" @click="copy(l.email)">Copy email</button>
                       </p>
-                      <p v-else class="muted">No contact email returned for this lead.</p>
                     </div>
                   </li>
                 </TransitionGroup>
@@ -1401,6 +1507,20 @@ function reset() {
         </footer>
       </div>
     </div>
+
+    <button type="button" :class="['to-top', { show: showTop }]" aria-label="Back to top" @click="jump('workspace-top')">↑</button>
+
+    <nav class="tabbar" aria-label="Main">
+      <button :class="{ active: activeTab === 'discover' }" @click="switchTab('discover')">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg><span>Discover</span>
+      </button>
+      <button :class="{ active: activeTab === 'profiles' }" @click="switchTab('profiles')">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 3.5-7 8-7s8 3 8 7" /></svg><span>Profiles</span>
+      </button>
+      <button :class="{ active: activeTab === 'history' }" @click="switchTab('history')">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg><span>History</span>
+      </button>
+    </nav>
 
     <Transition name="stamp">
       <div v-if="stamp" class="stamp" :class="stamp.toLowerCase()" aria-hidden="true">{{ stamp }}</div>
@@ -1850,9 +1970,98 @@ p { margin: 0; }
 .hero h1, .page-title h1 { font-weight: 500; }
 .brand b { font-size: 23px; }
 .brand-mark { color: var(--ink); }
+#workspace-top { scroll-margin-top: 90px; }
 .hero, .page-title { animation: fadeUp 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 @keyframes fadeUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
 .dist .cold, .pv-dist .cold { background: var(--cold); }
+
+html { scroll-behavior: smooth; }
+.app-header .lp-progress { bottom: -1px; }
+.app-shell .to-top { bottom: 78px; }
+.scroll-hint { display: flex; align-items: center; gap: 8px; margin: 34px auto 0; background: none; border: 0; color: var(--muted); font: 600 13px var(--body); letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; transition: color 0.2s; }
+.scroll-hint svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; animation: nudge 1.8s ease-in-out infinite; }
+.scroll-hint:hover { color: var(--ink); }
+@keyframes nudge { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(4px); } }
+
+.about { margin-top: 30px; border-top: 1px solid var(--ink); }
+.about-block { padding: clamp(36px, 6vw, 64px) 0; border-bottom: 1px solid var(--line); scroll-margin-top: 80px; }
+.about-block:last-child { border-bottom: 0; }
+.about-head { max-width: 680px; margin-bottom: 28px; }
+.about-head h2, .about-block.two h2 { font: 500 clamp(26px, 3.2vw, 38px)/1.12 var(--head); letter-spacing: -0.015em; }
+.about-head p { color: var(--muted); margin-top: 12px; font-size: 16px; line-height: 1.65; }
+.aud-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+.aud { border-top: 1.5px solid var(--ink); padding-top: 14px; }
+.aud h3 { font: 600 19px/1.25 var(--head); margin-bottom: 6px; }
+.aud p { color: var(--muted); font-size: 14.5px; }
+
+.stage-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); overflow: hidden; }
+.stage { display: grid; grid-template-columns: 44px 1fr; gap: 16px; padding: 18px 20px; border-top: 1px solid var(--line); }
+.stage:first-child { border-top: 0; }
+.stage-n { font: italic 500 32px/1 var(--head); color: var(--muted); }
+.stage h3 { font: 600 18px/1.2 var(--head); margin-bottom: 4px; }
+.stage p { color: var(--muted); font-size: 14.5px; max-width: 64ch; }
+
+.about-block.two { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: clamp(24px, 4vw, 56px); align-items: center; }
+.about-block.two .muted { margin: 12px 0 14px; line-height: 1.65; }
+.check-list.small { gap: 8px; font-size: 14.5px; }
+.sample { background: var(--surface); border: 1px solid var(--ink); border-radius: 6px; box-shadow: 6px 6px 0 var(--line); overflow: hidden; }
+.sample-bar { display: flex; justify-content: space-between; padding: 9px 16px; border-bottom: 1px solid var(--line); font-size: 11.5px; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; }
+.sample-row { display: grid; grid-template-columns: 20px 36px 1fr auto; gap: 12px; align-items: center; padding: 11px 16px; border-top: 1px solid var(--line); transition: background 0.2s; }
+.sample-bar + .sample-row { border-top: 0; }
+.sample-row:hover { background: #f1eee6; }
+.sample-row .logo { width: 36px; height: 36px; font-size: 12px; }
+
+.faq { display: grid; gap: 10px; }
+.faq-item { border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.faq-item summary { list-style: none; cursor: pointer; padding: 15px 18px; font-weight: 600; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.faq-item summary::-webkit-details-marker { display: none; }
+.faq-item summary:hover { background: #f6f3ea; }
+.faq-item p { padding: 0 18px 16px; color: var(--muted); font-size: 14.5px; max-width: 70ch; }
+.faq-plus { position: relative; width: 14px; height: 14px; flex-shrink: 0; }
+.faq-plus::before, .faq-plus::after { content: ""; position: absolute; left: 0; right: 0; top: 6px; height: 1.6px; background: var(--ink); transition: transform 0.25s; }
+.faq-plus::after { transform: rotate(90deg); }
+.faq-item[open] .faq-plus::after { transform: rotate(0deg); }
+.about-cta { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; margin-top: 26px; padding: 18px 20px; background: var(--ink); color: #f6f4ee; border-radius: 8px; }
+
+.reveal { transition: opacity 0.7s cubic-bezier(0.2, 0.7, 0.2, 1), transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1), translate 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease, background-color 0.25s ease; transition-delay: calc(var(--d, 0) * 110ms), calc(var(--d, 0) * 110ms), 0s, 0s, 0s, 0s; }
+@media (hover: hover) {
+  .feat:hover, .how-grid li:hover, .aud:hover { translate: 0 -4px; border-top-color: var(--ultra); }
+  .overview-card:hover { translate: 0 -4px; transform: none; box-shadow: var(--shadow-md); border-color: var(--ink); }
+  .pv-window:hover, .control-card:hover, .sample:hover { translate: -2px -2px; box-shadow: 10px 10px 0 var(--line); }
+  .stage:hover { background: #f6f3ea; }
+  .stage:hover .stage-n { color: var(--ultra); }
+  .strip-grid > div:hover b { color: var(--ultra); }
+  .side-link { position: relative; }
+  .side-link:hover { padding-left: 16px; }
+  .side-link.active::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 2px; background: var(--ultra); }
+  .profile-card:hover { translate: 0 -2px; border-color: var(--ink); }
+  .history-row:hover { background: #f6f3ea; border-color: var(--ink); }
+  .chip:hover { translate: 0 -1px; }
+  .btn.primary:hover:not(:disabled) { box-shadow: 3px 3px 0 var(--line); translate: -1px -1px; }
+}
+.side-link, .profile-card, .history-row, .chip, .btn { transition: background 0.2s, color 0.2s, border-color 0.2s, box-shadow 0.2s, translate 0.2s, padding 0.2s; }
+.btn:active:not(:disabled) { translate: 0 1px; box-shadow: none; }
+:focus-visible { outline: 2px solid var(--ultra); outline-offset: 2px; }
+
+.tabbar { display: none; }
+@media (max-width: 960px) {
+  .tabbar { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 48; background: rgba(255, 253, 249, 0.96); backdrop-filter: blur(10px); border-top: 1px solid var(--line); padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); }
+  .tabbar button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; background: none; border: 0; padding: 6px 4px; border-radius: 8px; color: var(--muted); font: 600 11.5px var(--body); cursor: pointer; }
+  .tabbar button svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .tabbar button.active { color: var(--ink); }
+  .tabbar button.active svg { stroke-width: 2.2; }
+  .app-shell .main-content { padding-bottom: 96px; }
+  .app-footer { padding-bottom: 88px; }
+  .decide { bottom: 74px; }
+  .aud-grid { grid-template-columns: 1fr; }
+  .about-block.two { grid-template-columns: 1fr; }
+  .sample, .pv-window { box-shadow: 4px 4px 0 var(--line); }
+}
+@media (max-width: 480px) {
+  .stage { grid-template-columns: 34px 1fr; padding: 14px; gap: 12px; }
+  .about-cta .btn { width: 100%; }
+  .scroll-hint { margin-top: 24px; }
+}
 
 @media (min-width: 1500px) {
   .lp-wrap, .lp-nav-inner { max-width: 1240px; }
@@ -1939,4 +2148,4 @@ p { margin: 0; }
   .pv-dist span { transform: none !important; }
   .meter.big i.fill { width: var(--w) !important; }
 }
-</style> 
+</style>
